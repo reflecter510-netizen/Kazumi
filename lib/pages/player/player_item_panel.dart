@@ -8,6 +8,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:kazumi/bean/widget/kazumi_menu.dart';
 import 'package:kazumi/bean/widget/play_pause_icon.dart';
+import 'package:kazumi/bean/widget/stepped_spinner.dart';
 import 'package:kazumi/pages/player/player_adjustment_hud.dart';
 import 'package:kazumi/pages/player/danmaku_destination_sheet.dart';
 import 'package:kazumi/pages/player/controller/player_aspect_ratio.dart';
@@ -398,12 +399,9 @@ class _PlayerItemPanelState extends State<PlayerItemPanel> {
       return IconButton(
         color: Colors.white,
         icon: danmakuLoading
-            ? SizedBox(
-                width: _danmakuIconSize,
-                height: _danmakuIconSize,
-                child: CircularProgressIndicator(
-                  strokeWidth: _loadingIndicatorStrokeWidth,
-                ),
+            ? SteppedSpinner(
+                diameter: _danmakuIconSize,
+                strokeWidth: _loadingIndicatorStrokeWidth,
               )
             : (danmakuOn ? _danmakuOnIcon(context) : _cachedDanmakuOffIcon),
         onPressed: danmakuLoading ? null : widget.handleDanmaku,

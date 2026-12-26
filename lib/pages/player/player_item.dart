@@ -24,6 +24,7 @@ import 'package:kazumi/pages/video/video_controller.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:kazumi/bean/dialog/dialog_helper.dart';
+import 'package:kazumi/bean/widget/stepped_spinner.dart';
 import 'package:kazumi/pages/player/video_details_sheet.dart';
 import 'package:screen_brightness_platform_interface/screen_brightness_platform_interface.dart';
 import 'package:kazumi/pages/history/history_controller.dart';
@@ -1374,7 +1375,7 @@ class _PlayerItemState extends State<PlayerItem>
                             videoPageController.loading)
                         ? const Positioned.fill(
                             child: Center(
-                              child: CircularProgressIndicator(),
+                              child: SteppedSpinner(),
                             ),
                           )
                         : Container(),
