@@ -79,6 +79,7 @@ abstract class _PlayerPlaybackController with Store {
 
   final StreamController<Duration> _positions =
       StreamController<Duration>.broadcast();
+  Timer? _stallWatchdog;
 
   // Positions of whichever player is current.
   Stream<Duration> get positionStream => _positions.stream;
@@ -134,6 +135,69 @@ abstract class _PlayerPlaybackController with Store {
     }
     await candidate.dispose();
     return null;
+  }
+
+  void _startStallWatchdog(
+    Player player, {
+    required String url,
+    required Map<String, String> httpHeaders,
+    required int offset,
+  }) {
+    _stallWatchdog?.cancel();
+    var lastPosition = player.state.position;
+    var unchangedSince = DateTime.now();
+    var attempts = 0;
+    _stallWatchdog = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!isCurrentPlayer(player)) {
+        timer.cancel();
+        return;
+      }
+      final PlayerState state;
+      try {
+        state = player.state;
+      } catch (_) {
+        return;
+      }
+      if (!state.playing || state.buffering || state.completed) {
+        lastPosition = state.position;
+        unchangedSince = DateTime.now();
+        return;
+      }
+      if (state.position != lastPosition) {
+        lastPosition = state.position;
+        unchangedSince = DateTime.now();
+        return;
+      }
+      if (DateTime.now().difference(unchangedSince) <
+          const Duration(seconds: 30)) {
+        return;
+      }
+      if (attempts >= 2) {
+        timer.cancel();
+        return;
+      }
+      attempts++;
+      unchangedSince = DateTime.now();
+      KazumiLogger().w(
+        'PlayerController: playback stalled at ${state.position}, reopening stream',
+      );
+      unawaited(
+        player
+            .open(
+              Media(url,
+                  start: Duration(seconds: offset),
+                  httpHeaders: httpHeaders),
+              play: true,
+            )
+            .catchError((Object error, StackTrace stackTrace) {
+          KazumiLogger().w(
+            'PlayerController: failed to reopen stalled stream',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }),
+      );
+    });
   }
 
   Future<void> _cancelDebugInfo() async {
@@ -281,6 +345,8 @@ abstract class _PlayerPlaybackController with Store {
     VideoSourceFormat videoSourceFormat = VideoSourceFormat.auto,
   }) async {
     startOffset = offset;
+    _stallWatchdog?.cancel();
+    _stallWatchdog = null;
     superResolutionMode = SuperResolutionMode.fromStorageValue(
       GStorage.getSetting(SettingsKeys.defaultSuperResolutionMode),
     );
@@ -471,14 +537,21 @@ abstract class _PlayerPlaybackController with Store {
         }
       }
 
+      final mediaUrl = videoUrl();
       await player.open(
-        Media(videoUrl(),
+        Media(mediaUrl,
             start: Duration(seconds: offset), httpHeaders: httpHeaders),
         play: autoPlay,
       );
       if (!isCurrentPlayer(player)) {
         return await _discardIfNotCurrent(candidate);
       }
+      _startStallWatchdog(
+        player,
+        url: mediaUrl,
+        httpHeaders: httpHeaders,
+        offset: offset,
+      );
 
       if (cachePolicy.networkAutomatic) {
         KazumiDialog.showToast(message: '移动数据下已自动开启低内存模式，可在播放设置中改为始终关闭');
@@ -486,6 +559,8 @@ abstract class _PlayerPlaybackController with Store {
 
       return player;
     } catch (error, stackTrace) {
+      _stallWatchdog?.cancel();
+      _stallWatchdog = null;
       if (identical(_ownedPlayer, candidate)) {
         cachePolicy.stopWatching();
         _ownedPlayer = null;
@@ -646,6 +721,8 @@ abstract class _PlayerPlaybackController with Store {
   }
 
   Future<void> stop() async {
+    _stallWatchdog?.cancel();
+    _stallWatchdog = null;
     cachePolicy.stopWatching();
     final ownedPlayer = _ownedPlayer;
     _ownedPlayer = null;

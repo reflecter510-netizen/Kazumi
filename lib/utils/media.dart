@@ -36,7 +36,10 @@ int extractEpisodeNumber(String input) {
 }
 
 Future<String> getPlayerTempPath() async {
-  final directory = await getTemporaryDirectory();
+  // 系统临时目录在不少 Linux 发行版上挂载为 tmpfs，大缓存会占用内存并加剧换页。
+  final base = await getApplicationCacheDirectory();
+  final directory = Directory(path.join(base.path, 'player_cache'));
+  await directory.create(recursive: true);
   return directory.path;
 }
 
