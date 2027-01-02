@@ -10,8 +10,8 @@ import 'package:window_manager/window_manager.dart';
 import 'package:kazumi/bean/appbar/drag_to_move_bar.dart' as dtb;
 import 'package:kazumi/bean/dialog/adaptive_bottom_sheet.dart';
 import 'package:kazumi/bean/widget/embedded_native_control_area.dart';
-import 'package:kazumi/bean/widget/loading_indicator.dart';
 import 'package:kazumi/bean/widget/media_error_widget.dart';
+import 'package:kazumi/bean/widget/stepped_spinner.dart';
 import 'package:kazumi/modules/download/download_module.dart';
 import 'package:kazumi/navigation.dart';
 import 'package:kazumi/pages/download/download_controller.dart';
@@ -377,10 +377,13 @@ class _VideoPageState extends State<VideoPage>
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          LoadingIndicator(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .tertiaryContainer),
+                          SteppedSpinner(
+                            diameter: 48,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .tertiaryContainer,
+                            semanticsLabel: '加载中',
+                          ),
                           const SizedBox(height: 10),
                           Text(
                             videoPageController.loading
